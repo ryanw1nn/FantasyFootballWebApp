@@ -3,12 +3,21 @@
 // ==================================
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ArrowLeft, Trophy, TrendingUp, TrendingDown, Award, Target, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Trophy, TrendingUp, TrendingDown, Award, Target, ChevronDown, Flame } from 'lucide-react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 
 import { useLeague } from '../context/LeagueContext';
 import { alltimePath, decodePlayerName } from '../routes';
-import { playerGames as collectPlayerGames, playerAwards } from '../stats/career';
+import { longestStreaks, playerGames as collectPlayerGames, playerAwards } from '../stats/career';
+
+/** Out games never count toward an accolade, even with the Out filter on. */
+const isAccoladeGame = (game) => game.gameType !== 'out';
+
+/** Text colour for a result; a tie is neither a win nor a loss. */
+const RESULT_TEXT = { win: 'text-green-600', loss: 'text-red-600', tie: 'text-gray-600' };
+
+/** Card colour for a result. */
+const RESULT_CARD = { win: 'bg-green-50', loss: 'bg-red-50', tie: 'bg-gray-50' };
 
 /**
  * PlayerStatsPage Component
@@ -91,7 +100,7 @@ export default function PlayerStatsPage() {
         const totalPF = filteredGames.reduce((sum, g) => sum + g.playerScore, 0);
         const totalPA = filteredGames.reduce((sum, g) => sum + g.opponentScore, 0);
 
-        const winPct = totalGames > 0 ? (wins / totalGames) : 0;
+        const winPct = totalGames > 0 ? (wins + 0.5 * ties) / totalGames : 0;
         const pfpg = totalGames > 0 ? (totalPF / totalGames) : 0;
         const papg = totalGames > 0 ? (totalPA / totalGames) : 0;
 
@@ -189,7 +198,9 @@ export default function PlayerStatsPage() {
     // ==================================
 
     const notableGames = useMemo(() => {
-        if (filteredGames.length === 0) {
+        const games = filteredGames.filter(isAccoladeGame);
+
+        if (games.length === 0) {
             return {
                 closestGames: [],
                 biggestBlowouts: [],
@@ -199,16 +210,16 @@ export default function PlayerStatsPage() {
         }
 
         // Sort by margin (ascending for closest, descending for blowouts)
-        const sortedByMargin = [...filteredGames].sort((a, b) => a.margin - b.margin);
+        const sortedByMargin = [...games].sort((a, b) => a.margin - b.margin);
         const closestGames = sortedByMargin.slice(0, 5);
 
-        const sortedByMarginDesc = [...filteredGames].sort((a, b) => b.margin - a.margin);
+        const sortedByMarginDesc = [...games].sort((a, b) => b.margin - a.margin);
         const biggestBlowouts = sortedByMarginDesc.slice(0, 5);
 
         // Best performances and worst performances by score
-        const sortedByScore = [...filteredGames].sort((a, b) => b.playerScore - a.playerScore);
+        const sortedByScore = [...games].sort((a, b) => b.playerScore - a.playerScore);
         const bestPerformances = sortedByScore.slice(0, 5);
-        const worstPerformances = [...filteredGames].sort((a, b) => a.playerScore - b.playerScore).slice(0, 5);  
+        const worstPerformances = [...games].sort((a, b) => a.playerScore - b.playerScore).slice(0, 5);  
 
         return {
             closestGames,
@@ -218,7 +229,13 @@ export default function PlayerStatsPage() {
         };
     }, [filteredGames]);
 
-  
+    // Every game that counts, whatever the filters say: a streak with games
+    // hidden from the middle of it is not a streak.
+    const streaks = useMemo(
+        () => longestStreaks(playerGames.filter(isAccoladeGame)),
+        [playerGames]
+    );
+
     // ==================================
     // EVENT HANDLERS
     // ==================================
@@ -442,13 +459,13 @@ export default function PlayerStatsPage() {
                 <div key={idx} className="p-2 bg-blue-50 rounded text-xs">
                   <div className="flex justify-between">
                     <span className="font-medium">vs {game.opponent}</span>
-                    <span className={`font-semibold ${game.result === 'win' ? 'text-green-600' : game.result === 'loss' ? 'text-red-600' : 'text-gray-600'}`}>
+                    <span className={`font-semibold ${RESULT_TEXT[game.result]}`}>
                       {game.result.toUpperCase()}
                     </span>
                   </div>
                   <div className="text-gray-600">
-                    {game.playerScore.toFixed(1)} - {game.opponentScore.toFixed(1)} 
-                    <span className="ml-1 text-blue-600 font-medium">({game.margin.toFixed(1)})</span>
+                    {game.playerScore.toFixed(2)} - {game.opponentScore.toFixed(2)} 
+                    <span className="ml-1 text-blue-600 font-medium">({game.margin.toFixed(2)})</span>
                   </div>
                   <div className="text-[10px] text-gray-400">Wk {game.week}, {game.year}</div>
                 </div>
@@ -463,16 +480,16 @@ export default function PlayerStatsPage() {
             </h3>
             <div className="space-y-1.5">
               {notableGames.biggestBlowouts.map((game, idx) => (
-                <div key={idx} className={`p-2 rounded text-xs ${game.result === 'win' ? 'bg-green-50' : 'bg-red-50'}`}>
+                <div key={idx} className={`p-2 rounded text-xs ${RESULT_CARD[game.result]}`}>
                   <div className="flex justify-between">
                     <span className="font-medium">vs {game.opponent}</span>
-                    <span className={`font-semibold ${game.result === 'win' ? 'text-green-600' : 'text-red-600'}`}>
+                    <span className={`font-semibold ${RESULT_TEXT[game.result]}`}>
                       {game.result.toUpperCase()}
                     </span>
                   </div>
                   <div className="text-gray-600">
                     {game.playerScore.toFixed(1)} - {game.opponentScore.toFixed(1)} 
-                    <span className={`ml-1 font-medium ${game.result === 'win' ? 'text-green-600' : 'text-red-600'}`}>({game.margin.toFixed(1)})</span>
+                    <span className={`ml-1 font-medium ${RESULT_TEXT[game.result]}`}>({game.margin.toFixed(1)})</span>
                   </div>
                   <div className="text-[10px] text-gray-400">Wk {game.week}, {game.year}</div>
                 </div>
@@ -494,7 +511,7 @@ export default function PlayerStatsPage() {
                   </div>
                   <div className="text-gray-600">
                     Opp: {game.opponentScore.toFixed(1)}
-                    <span className={`ml-1 ${game.result === 'win' ? 'text-green-600' : 'text-red-600'}`}>({game.result.toUpperCase()})</span>
+                    <span className={`ml-1 ${RESULT_TEXT[game.result]}`}>({game.result.toUpperCase()})</span>
                   </div>
                   <div className="text-[10px] text-gray-400">Wk {game.week}, {game.year}</div>
                 </div>
@@ -516,9 +533,29 @@ export default function PlayerStatsPage() {
                   </div>
                   <div className="text-gray-600">
                     Opp: {game.opponentScore.toFixed(1)}
-                    <span className={`ml-1 ${game.result === 'win' ? 'text-green-600' : 'text-red-600'}`}>({game.result.toUpperCase()})</span>
+                    <span className={`ml-1 ${RESULT_TEXT[game.result]}`}>({game.result.toUpperCase()})</span>
                   </div>
                   <div className="text-[10px] text-gray-400">Wk {game.week}, {game.year}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Biggest Streaks */}
+          <div className="bg-white rounded-lg shadow p-3 col-span-2">
+            <h3 className="text-sm font-bold text-gray-900 mb-2 flex items-center gap-1">
+              <Flame className="text-orange-500" size={16} /> Biggest Streaks
+            </h3>
+            {streaks.length === 0 && <p className="text-xs text-gray-500">No streaks yet.</p>}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-1.5">
+              {streaks.map(({ result, length, start, end }) => (
+                <div key={`${start.year}-${start.week}`} className={`p-2 rounded text-xs ${RESULT_CARD[result]}`}>
+                  <div className={`text-xl font-bold ${RESULT_TEXT[result]}`}>
+                    {length}{result === 'win' ? 'W' : 'L'}
+                  </div>
+                  <div className="text-[10px] text-gray-500">
+                    Wk {start.week}, {start.year} – Wk {end.week}, {end.year}
+                  </div>
                 </div>
               ))}
             </div>

@@ -9,7 +9,7 @@
  * the component, and read only the games this module emits.
  */
 
-import { isBye, joinStandings, managersOf, ownerLabel, regularSeasonIsOver, teamsById } from './league';
+import { isBye, isPlayerTeam, joinStandings, managersOf, ownerLabel, regularSeasonIsOver, teamsById } from './league';
 
 /**
  * The ids a player managed in one season, alone or with a co-manager. A team id
@@ -30,8 +30,9 @@ function teamIdsFor(seasonData, playerName) {
 /**
  * Every game a player played, oldest season first.
  *
- * BYE weeks and games without both scores are skipped, so a game here is
- * always a result.
+ * BYE weeks and games without two scores above zero are skipped, so a game here
+ * is always a result. Zero means unplayed, the same rule db/standings.mjs books
+ * a record by: without it a 0-0 placeholder reads as a tie.
  *
  * @param {Object} allData - one league's seasons, keyed by year
  * @param {string} playerName
@@ -45,6 +46,7 @@ export function playerGames(allData, playerName) {
   .forEach(([year, seasonData]) => {
     const weeks = seasonData?.weeks || {};
     const teams = teamsById(seasonData);
+    const playoffStart = seasonData?.season?.playoff_start_week ?? Infinity;
     const mine = teamIdsFor(seasonData, playerName);
     if (mine.size === 0) return; // not in this season at all
 
@@ -55,11 +57,9 @@ export function playerGames(allData, playerName) {
       matchups.forEach((matchup) => {
         const { team1_id, team1_score, team2_id, team2_score, status, label } = matchup;
 
-        // Determine game type
-        let gameType = 'regular';
-        if (status === 'playoff') gameType = 'playoff';
-        else if (status === 'toilet') gameType = 'toilet';
-        else if (status === 'out') gameType = 'out';
+        // The week decides regular or not, and a playoff game with no status is
+        // an Out game: the buckets db/standings.mjs and the bracket use.
+        const gameType = Number(weekNum) < playoffStart ? 'regular' : status ?? 'out';
 
         // Check if player is in this matchup
         let isTeam1 = team1_id != null && mine.has(team1_id);
@@ -75,8 +75,8 @@ export function playerGames(allData, playerName) {
         const playerScore = isTeam1 ? team1_score : team2_score;
         const opponentScore = isTeam1 ? team2_score : team1_score;
 
-        // Only include games with valid scores
-        if (playerScore == null || opponentScore == null) return;
+        // Only include games that were played
+        if (!(playerScore > 0 && opponentScore > 0)) return;
 
         // Determine result
         let result = 'tie';
@@ -102,6 +102,37 @@ export function playerGames(allData, playerName) {
   });
 
   return games;
+}
+
+/**
+ * The longest winning and losing streaks in a run of games, ranked together.
+ *
+ * A streak carries over from one season to the next, and a tie ends it. One
+ * game is not a streak. Streaks of equal length list the most recent first.
+ *
+ * @param {Array} games - the playerGames that count, oldest first
+ * @param {number} [limit]
+ * @returns {Array<{result: 'win'|'loss', length: number, start: Object, end: Object}>}
+ */
+export function longestStreaks(games, limit = 5) {
+  const streaks = [];
+  let current = null;
+
+  for (const game of games) {
+    if (current?.result === game.result) {
+      current.length += 1;
+      current.end = game;
+    } else {
+      current = { result: game.result, length: 1, start: game, end: game };
+      streaks.push(current);
+    }
+  }
+
+  return streaks
+    .filter((streak) => streak.result !== 'tie' && streak.length > 1)
+    .reverse() // newest first, which the stable sort keeps within a length
+    .sort((a, b) => b.length - a.length)
+    .slice(0, limit);
 }
 
 /**
@@ -131,6 +162,8 @@ export function playerAwards(allData, playerName) {
     let pfLeader = null;
 
     standings.forEach(team => {
+      // A botted slot cannot hold an award, as in seasonLeaders.
+      if (!isPlayerTeam(team)) return;
       if((team.pf || 0) > maxPF) {
         maxPF = team.pf || 0;
         pfLeader = managersOf(team);
