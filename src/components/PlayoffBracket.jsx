@@ -111,6 +111,8 @@ export default function PlayoffBracket({ year, seasonData }) {
         );
     }
 
+    const hasToiletBowl = columns.some((column) => column.toiletBowl.length > 0);
+
     const weekRange = columns.length === 1
         ? `Week ${columns[0].week}`
         : `Weeks ${columns[0].week}-${columns[columns.length - 1].week}`;
@@ -157,24 +159,26 @@ export default function PlayoffBracket({ year, seasonData }) {
             </div>
 
             {/* TOILET BOWL SECTION */}
-            <div className="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-lg p-4 border-2 border-blue-200">
-                <div className="flex items-center gap-2 mb-3">
-                    <span className="text-2xl">🧻</span>
-                    <h3 className="text-xl font-bold text-gray-800">Toilet Bowl</h3>
-                </div>
+            {hasToiletBowl && (
+                <div className="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-lg p-4 border-2 border-blue-200">
+                    <div className="flex items-center gap-2 mb-3">
+                        <span className="text-2xl">🧻</span>
+                        <h3 className="text-xl font-bold text-gray-800">Toilet Bowl</h3>
+                    </div>
                 
-                <div className="grid gap-8" style={gridColumns}>
-                    {columns.map((column, index) => (
-                        <div
-                            key={column.week}
-                            className="flex flex-col justify-center space-y-2.5"
-                            style={index === 0 ? undefined : { minHeight: '220px' }}
-                        >
-                            {column.toiletBowl.map((matchup, idx) => renderMatchup(matchup, idx))}
-                        </div>
-                    ))}
+                    <div className="grid gap-8" style={gridColumns}>
+                        {columns.map((column, index) => (
+                            <div
+                                key={column.week}
+                                className="flex flex-col justify-center space-y-2.5"
+                                style={index === 0 ? undefined : { minHeight: '220px' }}
+                            >
+                                {column.toiletBowl.map((matchup, idx) => renderMatchup(matchup, idx))}
+                            </div>
+                        ))}
+                    </div>
                 </div>
-            </div>
+            )}
 
             {/* OUT GAMES SECTION */}
             <div className="bg-gradient-to-r from-gray-50 to-slate-50 rounded-lg p-4 border-2 border-gray-200">
@@ -211,10 +215,12 @@ export default function PlayoffBracket({ year, seasonData }) {
                         <Trophy className="w-4 h-4 text-yellow-500" />
                         <span>Playoff games</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <Award className="w-4 h-4 text-blue-500" />
-                        <span>Toilet Bowl games</span>
-                    </div>
+                    {hasToiletBowl && (
+                        <div className="flex items-center gap-2">
+                            <Award className="w-4 h-4 text-blue-500" />
+                            <span>Toilet Bowl games</span>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
