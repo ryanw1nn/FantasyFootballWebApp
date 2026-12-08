@@ -24,6 +24,7 @@ import {
   removeTeam,
   replaceWeek,
   seasonsOfLeague,
+  setPlayoffs,
 } from "../queries.mjs";
 import {
   apiLeague,
@@ -130,6 +131,13 @@ router.patch("/api/leagues/:slug/seasons/:year/teams/:teamId", async (req, res) 
 router.post("/api/leagues/:slug/seasons/:year/teams", async (req, res) => {
   const bundle = await addTeam(req.params.slug, req.params.year, req.body);
   res.status(201).json(apiSeason(bundle));
+});
+
+// SET the playoffs: an empty bracket of 4, 6, 7 or 8 teams. The body is
+// { teams, startWeek, replaceImportedStandings? }; a scored bracket is a 409.
+router.put("/api/leagues/:slug/seasons/:year/playoffs", async (req, res) => {
+  const bundle = await setPlayoffs(req.params.slug, req.params.year, req.body);
+  res.json(apiSeason(bundle));
 });
 
 // IMPORT scores from a pasted ESPN schedule page. The body is { text, apply }.

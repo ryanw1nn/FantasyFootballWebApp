@@ -133,6 +133,13 @@ function jsonRows(season) {
   }));
 }
 
+/** Whether the file holds any game scores for a season, or only its final table. */
+function fileHasScores(season) {
+  return Object.values(season.weeks ?? {}).some((week) =>
+    week.matchups.some((matchup) => matchup.team1Score != null)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // The database's side
 // ---------------------------------------------------------------------------
@@ -247,6 +254,7 @@ try {
   const differences = [];
   const expectedDifferences = [];
   const beyondTheFile = [];
+  const reentered = [];
   let compared = 0;
 
   for (const season of seasons) {
@@ -261,6 +269,14 @@ try {
     if (!fromFile) {
       beyondTheFile.push(season.year);
       console.log(`  ${season.year}      -       skipped  created after seasons.json`);
+      continue;
+    }
+
+    // Imported as a final table, then unlocked in the editor's playoffs panel so
+    // its scores could be entered. Those scores are newer than the file.
+    if (!season.standings_are_imported && !fileHasScores(fromFile)) {
+      reentered.push(season.year);
+      console.log(`  ${season.year}      -       skipped  scores re-entered since the import`);
       continue;
     }
 
@@ -328,9 +344,10 @@ try {
   // A season that grows a tenth emoji is a data change worth failing over, and
   // so is one that loses an emoji it should still have.
   const strays = expectedDifferences.filter((row) => row.year !== EXPECTED_EMOJI_YEAR);
-  if (expectedDifferences.length !== EXPECTED_EMOJI_ROWS || strays.length > 0) {
+  const emojiRows = reentered.includes(EXPECTED_EMOJI_YEAR) ? 0 : EXPECTED_EMOJI_ROWS;
+  if (expectedDifferences.length !== emojiRows || strays.length > 0) {
     failures.push(
-      `expected exactly ${EXPECTED_EMOJI_ROWS} whitelisted prev_place nulls, all in ` +
+      `expected exactly ${emojiRows} whitelisted prev_place nulls, all in ` +
         `${EXPECTED_EMOJI_YEAR} — got ${expectedDifferences.length}` +
         (strays.length > 0 ? `, ${strays.length} outside ${EXPECTED_EMOJI_YEAR}` : "")
     );
@@ -339,8 +356,8 @@ try {
   // One throw with everything, rather than the first check silencing the rest.
   if (failures.length > 0) throw new Error(failures.join("; "));
 
-  console.log("\nVerified. Every season matches seasons.json, with only the nine");
-  console.log("whitelisted prev_place nulls differing.");
+  console.log("\nVerified. Every compared season matches seasons.json, with only the");
+  console.log(`${emojiRows} whitelisted prev_place nulls differing.`);
 } catch (err) {
   console.error(`\nNot verified: ${err.message}`);
   process.exitCode = 1;

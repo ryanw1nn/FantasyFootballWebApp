@@ -134,7 +134,12 @@ async function createSeason(client, args) {
   const previous = await rosterOf(client, from.id);
   const roster = nextRoster(previous, edits);
 
-  const layout = await playoffLayout(client, from.id, from.playoff_start_week);
+  const layout = await playoffLayout(
+    client,
+    from.id,
+    from.playoff_start_week,
+    league.playoff_start_week
+  );
 
   const { created, matchups, warnings } = await buildSeason(client, league, {
     year,

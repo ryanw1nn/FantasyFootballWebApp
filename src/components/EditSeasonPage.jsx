@@ -14,6 +14,7 @@ import { useLeague } from '../context/LeagueContext';
 import { BYE_LABEL, isBye, managersOf, ownerLabel } from '../stats/league';
 import CreateSeasonPanel from './CreateSeasonPanel';
 import ImportScoresPanel from './ImportScoresPanel';
+import PlayoffPanel from './PlayoffPanel';
 import RosterPanel from './RosterPanel';
 
 /**
@@ -227,6 +228,17 @@ export default function EditSeasonPage() {
     setMessage('✅ Roster updated.');
     setTimeout(() => setMessage(''), 3000);
     return refreshSeasons();
+  }
+
+  /** The bracket was replaced, and the server answered with the whole season. */
+  function playoffsChanged(data) {
+    setEditing(null);
+    setSeason(data.season);
+    setTeams(data.teams || []);
+    setWeeks(editableWeeks(data.weeks));
+    setMessage('✅ Playoffs updated.');
+    setTimeout(() => setMessage(''), 3000);
+    refreshSeasons();
   }
 
   /**
@@ -839,6 +851,19 @@ export default function EditSeasonPage() {
           />
         )}
 
+        {selectedYear && season && (
+          <PlayoffPanel
+            slug={slug}
+            year={selectedYear}
+            season={season}
+            weeks={weeks}
+            onChanged={playoffsChanged}
+            onSessionEnded={() =>
+              setUnlockError('That session has ended. Unlock again to change the playoffs.')
+            }
+          />
+        )}
+
         {selectedYear && (
           <ImportScoresPanel
             slug={slug}
@@ -930,7 +955,7 @@ export default function EditSeasonPage() {
         {/* No weeks message */}
         {Object.keys(weeks).length === 0 && (
           <div className="bg-white rounded-lg shadow-md p-8 text-center">
-            <p className="text-gray-600">No weeks found for this season.</p>
+            <p className="text-gray-600">No weeks yet. Set them up in the playoffs panel above.</p>
           </div>
         )}
       </div>

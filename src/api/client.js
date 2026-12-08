@@ -180,6 +180,19 @@ export function removeTeam(slug, year, teamId) {
 }
 
 /**
+ * Give a season an empty playoff bracket: `{ teams, startWeek,
+ * replaceImportedStandings }`. Answers with the season; a bracket that already
+ * has scores is a 409.
+ */
+export function setPlayoffs(slug, year, body) {
+  return request(
+    'PUT',
+    `/api/leagues/${encodeURIComponent(requireSlug(slug))}/seasons/${encodeURIComponent(year)}/playoffs`,
+    { body, withCookie: true, guarded: true }
+  );
+}
+
+/**
  * Read a pasted ESPN League Schedule page against a season. With `apply` false
  * it only reports: every week, every game, and every problem with its line.
  * With `apply` true it writes, or refuses with a 409 whose `body` is the same
@@ -231,8 +244,8 @@ let unauthorizedHandler = null;
  * still throws afterwards, so a caller that wants to say something about the
  * failure still can — and so the editor keeps the week that was typed into it.
  *
- * Only the guarded writes — saveWeek, createSeason, the three roster edits and
- * importScores — reach this. A 401 from a read is a defect in the server, not a
+ * Only the guarded writes — saveWeek, createSeason, the roster edits,
+ * setPlayoffs and importScores — reach this. A 401 from a read is a defect in the server, not a
  * prompt: reads are public, so answering one with an unlock form would tell the
  * reader something untrue about the product. A 401 from unlock is the
  * passphrase being wrong, which the form the caller is already showing says in

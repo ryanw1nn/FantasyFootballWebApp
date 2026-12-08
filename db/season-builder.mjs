@@ -125,8 +125,12 @@ export async function rosterOf(client, seasonId) {
  * The source season's playoff rows, stripped of everything but their shape.
  * A week is identified by its number and a matchup by its position, and both
  * are load-bearing: PlayoffBracket.jsx splits week 15 by slicing the array.
+ *
+ * `newStartWeek` is where the new season's playoffs begin. The rows move by the
+ * difference, so a source that started earlier cannot land its bracket on the
+ * new season's regular weeks.
  */
-export async function playoffLayout(client, seasonId, playoffStartWeek) {
+export async function playoffLayout(client, seasonId, playoffStartWeek, newStartWeek) {
   const { rows } = await client.query(
     `SELECT week, position, status, label
        FROM matchups
@@ -134,7 +138,7 @@ export async function playoffLayout(client, seasonId, playoffStartWeek) {
       ORDER BY week, position`,
     [seasonId, playoffStartWeek]
   );
-  return rows;
+  return rows.map((row) => ({ ...row, week: row.week - playoffStartWeek + newStartWeek }));
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +358,7 @@ async function insertTeams(client, seasonId, roster, ids) {
  * Playoffs: the layout's rows, carrying week, position, status and label and
  * nothing else.
  */
-async function insertMatchups(client, seasonId, weeks, gamesPerWeek, layout) {
+export async function insertMatchups(client, seasonId, weeks, gamesPerWeek, layout) {
   let count = 0;
 
   for (let week = 1; week <= weeks; week++) {

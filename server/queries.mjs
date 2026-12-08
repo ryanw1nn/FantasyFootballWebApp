@@ -16,6 +16,7 @@
 // route, so every route gets the same 400 and no unchecked value can reach the
 // pool.
 import { pool } from "../db/pool.mjs";
+import { playoffBracket } from "../db/playoff-bracket.mjs";
 import { writeStandings } from "../db/standings.mjs";
 import {
   MANAGERS_OF_TEAM,
@@ -23,6 +24,7 @@ import {
   SeasonBuildError,
   buildSeason,
   deleteOrphanedPlayers,
+  insertMatchups,
   leagueBySlug as leagueTemplateBySlug,
   nearestSeason,
   nextRoster,
@@ -41,6 +43,7 @@ import {
   parseMatchups,
   parseNewSeasonBody,
   parseNewTeamBody,
+  parsePlayoffsBody,
   parseTeamChangeBody,
   parseSlug,
   parseStatus,
@@ -384,7 +387,12 @@ async function draftSeason(client, slug, year, edits) {
     throw new RequestError(400, `${roster.length} teams is more than the ${MAX_TEAMS} allowed`);
   }
 
-  const layout = await playoffLayout(client, from.id, from.playoff_start_week);
+  const layout = await playoffLayout(
+    client,
+    from.id,
+    from.playoff_start_week,
+    league.playoff_start_week
+  );
   const latest = seasons.at(-1);
 
   return { league, from, roster, layout, latest };
@@ -539,7 +547,8 @@ async function inSeasonTransaction(slug, year, work) {
     await client.query("BEGIN");
 
     const { rows } = await client.query(
-      `SELECT s.id, s.year, s.league_id, s.playoff_start_week
+      `SELECT s.id, s.year, s.league_id, s.regular_season_weeks, s.playoff_start_week,
+              s.standings_are_imported
          FROM seasons s
          JOIN leagues l ON l.id = s.league_id
         WHERE l.slug = $1 AND s.year = $2
@@ -827,6 +836,71 @@ export async function removeTeam(slug, year, teamId) {
 
     await fitRegularWeeks(client, season, teams.length - 1);
     await settleStandings(client, season.id);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Setting a season's playoffs
+// ---------------------------------------------------------------------------
+
+/**
+ * Gives a season an empty bracket of 4, 6, 7 or 8 teams from `startWeek`,
+ * replacing every week after its regular season. A season with no regular weeks
+ * gets those laid out as well, which is how one that was imported as a final
+ * table becomes editable.
+ *
+ * A scored playoff game is a 409: its week has to be cleared first. So is a
+ * season with imported standings, unless the body says to replace them, which
+ * lifts the lock. Nothing is recomputed here, so that table and its titles
+ * stand until the first week is saved.
+ */
+export async function setPlayoffs(slug, year, body) {
+  const { size, startWeek, replaceImportedStandings } = parsePlayoffsBody(body);
+
+  return inSeasonTransaction(slug, year, async (client, season) => {
+    const regularWeeks = season.regular_season_weeks;
+    if (startWeek <= regularWeeks) {
+      throw new RequestError(
+        400,
+        `${season.year}'s regular season runs through week ${regularWeeks}, so its playoffs start in week ${regularWeeks + 1} or later`
+      );
+    }
+
+    const teams = await rosterTeams(client, season.id);
+    if (size > teams.length) {
+      throw new RequestError(400, `${season.year} has ${teams.length} teams, too few for a ${size}-team playoff`);
+    }
+
+    if (season.standings_are_imported && !replaceImportedStandings) {
+      throw new RequestError(409, `${season.year}'s standings were entered by hand. Confirm that its scores will replace them.`);
+    }
+
+    const { rows } = await client.query(
+      `SELECT count(*) FILTER (WHERE week <= $2)::int AS regular,
+              count(*) FILTER (WHERE week > $2 AND (team1_score IS NOT NULL OR team2_score IS NOT NULL))::int AS scored
+         FROM matchups WHERE season_id = $1`,
+      [season.id, regularWeeks]
+    );
+    const { regular, scored } = rows[0];
+    if (scored > 0) {
+      throw new RequestError(
+        409,
+        `${season.year} has ${scored} scored playoff game(s). Clear those scores before changing the bracket.`
+      );
+    }
+
+    await client.query(`DELETE FROM matchups WHERE season_id = $1 AND week > $2`, [season.id, regularWeeks]);
+    await client.query(
+      `UPDATE seasons SET playoff_start_week = $2, standings_are_imported = false WHERE id = $1`,
+      [season.id, startWeek]
+    );
+    await insertMatchups(
+      client,
+      season.id,
+      regular === 0 ? regularWeeks : 0,
+      Math.ceil(teams.length / 2),
+      playoffBracket({ size, startWeek, teamCount: teams.length })
+    );
   });
 }
 

@@ -5,6 +5,7 @@
 // 400, not a 500 from "invalid input syntax for type integer". Every parser
 // below takes what the URL gives — a string — and returns the typed value the
 // queries bind, so a caller cannot forget the conversion.
+import { PLAYOFF_SIZES } from "../db/playoff-bracket.mjs";
 import { MAX_MANAGERS } from "../db/season-builder.mjs";
 import { RequestError } from "./errors.mjs";
 
@@ -351,6 +352,32 @@ export function parseNewTeamBody(body) {
     teamName: parseName(body.teamName, "Team name"),
     players: parsePlayers(body.players),
   };
+}
+
+// ---------------------------------------------------------------------------
+// The playoffs body
+// ---------------------------------------------------------------------------
+
+/**
+ * `{ teams, startWeek, replaceImportedStandings? }`. Whether the size and week
+ * fit the season needs the season, so that is the query's check.
+ */
+export function parsePlayoffsBody(body) {
+  requireBodyKeys(body, ["teams", "startWeek", "replaceImportedStandings"]);
+
+  if (!PLAYOFF_SIZES.includes(body.teams)) {
+    throw new RequestError(400, `Playoff teams must be one of ${PLAYOFF_SIZES.join(", ")}`);
+  }
+  const { replaceImportedStandings = false } = body;
+  if (typeof replaceImportedStandings !== "boolean") {
+    throw new RequestError(400, "replaceImportedStandings must be true or false");
+  }
+
+  const startWeek = parseWeek(body.startWeek);
+  // The longest bracket is three rounds, and its final must be a week too.
+  parseWeek(startWeek + 2);
+
+  return { size: body.teams, startWeek, replaceImportedStandings };
 }
 
 // ---------------------------------------------------------------------------
