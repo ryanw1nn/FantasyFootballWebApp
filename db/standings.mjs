@@ -247,8 +247,9 @@ function standingsFrom({ season, teams, matchups }) {
 //   any play-in earlier than that. Advancing past a round adds one, a BYE
 //   advances, and only the final's winner reaches 4.
 //
-// Only scored weeks count, so the results describe the season as played so
-// far: a round not yet scored moves nobody up.
+// A team listed in a round's game reaches that round's rung as soon as the
+// game is scheduled, scored or not. Only a scored week moves anyone past it
+// (the +1 for advancing, a BYE included) or crowns a champion.
 
 const FINAL_RUNG = 3;
 
@@ -289,19 +290,22 @@ function playoffRungs(season, matchups, scored) {
   let champion = null;
 
   rounds.forEach((week, index) => {
-    if (!scored.has(week)) return;
     const round = index + 1;
     const reached = round + FINAL_RUNG - rounds.length;
+    // Being listed in a round's game earns that round's rung before it is
+    // played; only a scored week can add the +1 for coming through it.
+    const isScored = scored.has(week);
 
     for (const matchup of playoffMatchups(matchups, week)) {
       for (const teamId of [matchup.team1_id, matchup.team2_id]) {
         if (teamId === null) continue;
-        const rung = reached + (advanced(matchup, teamId) ? 1 : 0);
-        rungs.set(teamId, Math.max(0, Math.min(rung, FINAL_RUNG)));
+        const rung = reached + (isScored && advanced(matchup, teamId) ? 1 : 0);
+        const clamped = Math.max(0, Math.min(rung, FINAL_RUNG));
+        rungs.set(teamId, Math.max(rungs.get(teamId) ?? 0, clamped));
       }
     }
 
-    if (round === rounds.length) champion = championOf(playoffMatchups(matchups, week));
+    if (isScored && round === rounds.length) champion = championOf(playoffMatchups(matchups, week));
   });
 
   if (champion !== null) rungs.set(champion, FINAL_RUNG + 1);
