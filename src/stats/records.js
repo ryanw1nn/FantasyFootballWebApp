@@ -429,3 +429,55 @@ export function leagueRecords(seasons, { byPlayer = false, latest = null } = {})
     newEntries: newEntriesIn(games, records, byPlayer, latest),
   };
 }
+
+// ------------------------------------------------------------------
+// One player
+// ------------------------------------------------------------------
+
+/** 1 for the best, ties sharing a place, as rankTop counts. */
+function placeOf(rows, mine, valueOf, direction) {
+  const sign = direction === 'desc' ? 1 : -1;
+  const tenths = (row) => Math.round(valueOf(row) * 10);
+  return 1 + rows.filter((row) => sign * (tenths(row) - tenths(mine)) > 0).length;
+}
+
+/**
+ * A player's line from the all-time luck and consistency tables, with where
+ * it ranks among everyone's. The same games the records panel counts, so the
+ * two pages agree: out games and botted teams left out.
+ *
+ * @param {Object} seasons - one league's seasons, keyed by year
+ * @param {string} playerName
+ * @returns {Object|null} null when the player has no counted game
+ */
+export function playerRecordStats(seasons, playerName) {
+  const games = leagueGames(seasons);
+  if (games.length === 0) return null;
+
+  const scores = teamScores(games);
+  const key = `player:${playerName}`;
+  const luck = luckTable(scores, true);
+  const mine = luck.find((row) => row.key === key);
+  if (!mine) return null;
+
+  const consistency = consistencyTable(scores, true, MIN_GAMES.allTime);
+  const steady = consistency.find((row) => row.key === key) ?? null;
+
+  return {
+    record: mine.record,
+    allPlay: mine.allPlay,
+    allPlayPct: mine.allPlayPct,
+    expected: mine.expected,
+    luck: mine.luck,
+    luckPlace: placeOf(luck, mine, (row) => row.luck, 'desc'),
+    players: luck.length,
+    consistency: steady && {
+      mean: steady.mean,
+      stdDev: steady.stdDev,
+      games: steady.games,
+      place: placeOf(consistency, steady, (row) => row.stdDev, 'asc'),
+      players: consistency.length,
+    },
+    minGames: MIN_GAMES.allTime,
+  };
+}

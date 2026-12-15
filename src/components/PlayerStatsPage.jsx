@@ -3,12 +3,13 @@
 // ==================================
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ArrowLeft, Trophy, TrendingUp, TrendingDown, Award, Target, ChevronDown, Flame } from 'lucide-react';
+import { ArrowLeft, Trophy, TrendingUp, TrendingDown, Award, Target, ChevronDown, Flame, HeartCrack, Clover } from 'lucide-react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 
 import { useLeague } from '../context/LeagueContext';
 import { alltimePath, decodePlayerName } from '../routes';
 import { longestStreaks, playerGames as collectPlayerGames, playerAwards } from '../stats/career';
+import { playerRecordStats } from '../stats/records';
 
 /** Out games never count toward an accolade, even with the Out filter on. */
 const isAccoladeGame = (game) => game.gameType !== 'out';
@@ -18,6 +19,15 @@ const RESULT_TEXT = { win: 'text-green-600', loss: 'text-red-600', tie: 'text-gr
 
 /** Card colour for a result. */
 const RESULT_CARD = { win: 'bg-green-50', loss: 'bg-red-50', tie: 'bg-gray-50' };
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st. */
+function ordinal(n) {
+    const teen = n % 100 >= 11 && n % 100 <= 13;
+    const suffix = teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th');
+    return `${n}${suffix}`;
+}
+
+const recordText = ({ wins, losses, ties }) => `${wins}-${losses}${ties ? `-${ties}` : ''}`;
 
 /**
  * PlayerStatsPage Component
@@ -193,6 +203,13 @@ export default function PlayerStatsPage() {
         [allData, playerName]
     );
 
+    // Luck and consistency are measured against the whole league, so the
+    // page's filters do not apply: they are the records panel's numbers.
+    const leagueRank = useMemo(
+        () => playerRecordStats(allData, playerName),
+        [allData, playerName]
+    );
+
     // ==================================
     // DATA CALCULATION - NOTABLE GAMES
     // ==================================
@@ -205,7 +222,9 @@ export default function PlayerStatsPage() {
                 closestGames: [],
                 biggestBlowouts: [],
                 bestPerformances: [],
-                worstPerformances: []
+                worstPerformances: [],
+                toughestLosses: [],
+                luckiestWins: []
             };
         }
 
@@ -221,11 +240,23 @@ export default function PlayerStatsPage() {
         const bestPerformances = sortedByScore.slice(0, 5);
         const worstPerformances = [...games].sort((a, b) => a.playerScore - b.playerScore).slice(0, 5);  
 
+        // Highest scores that still lost, lowest that still won.
+        const toughestLosses = games
+            .filter(g => g.result === 'loss')
+            .sort((a, b) => b.playerScore - a.playerScore)
+            .slice(0, 5);
+        const luckiestWins = games
+            .filter(g => g.result === 'win')
+            .sort((a, b) => a.playerScore - b.playerScore)
+            .slice(0, 5);
+
         return {
             closestGames,
             biggestBlowouts,
             bestPerformances,
-            worstPerformances
+            worstPerformances,
+            toughestLosses,
+            luckiestWins
         };
     }, [filteredGames]);
 
@@ -408,6 +439,51 @@ export default function PlayerStatsPage() {
           </div>
         </div>
 
+        {/* Luck & Consistency */}
+        {leagueRank && (
+          <div className="bg-white rounded-lg shadow p-3 mb-3">
+            <div className="flex items-baseline justify-between mb-2 gap-2">
+              <h2 className="text-sm font-bold text-gray-900">Luck &amp; Consistency</h2>
+              <span className="text-[10px] text-gray-400 text-right">
+                Ranked among all {leagueRank.players} players · out games and botted teams excluded · filters don't apply
+              </span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <div className="bg-slate-50 rounded p-2 text-center">
+                <div className="text-lg font-bold text-indigo-600">{recordText(leagueRank.allPlay)}</div>
+                <div className="text-[10px] text-gray-500">All-Play ({(leagueRank.allPlayPct * 100).toFixed(1)}%)</div>
+              </div>
+              <div className="bg-slate-50 rounded p-2 text-center">
+                <div className="text-lg font-bold text-slate-700">{leagueRank.expected.toFixed(1)}</div>
+                <div className="text-[10px] text-gray-500">Expected Wins ({recordText(leagueRank.record)} actual)</div>
+              </div>
+              <div className={`rounded p-2 text-center ${leagueRank.luck >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
+                <div className={`text-lg font-bold ${leagueRank.luck >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                  {leagueRank.luck >= 0 ? '+' : '−'}{Math.abs(leagueRank.luck).toFixed(1)}
+                </div>
+                <div className="text-[10px] text-gray-500">
+                  Luck · {ordinal(leagueRank.luckPlace)} luckiest of {leagueRank.players}
+                </div>
+              </div>
+              <div className="bg-slate-50 rounded p-2 text-center">
+                {leagueRank.consistency ? (
+                  <>
+                    <div className="text-lg font-bold text-slate-700">±{leagueRank.consistency.stdDev.toFixed(1)}</div>
+                    <div className="text-[10px] text-gray-500">
+                      Std. dev. · {ordinal(leagueRank.consistency.place)} steadiest of {leagueRank.consistency.players}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-lg font-bold text-slate-400">–</div>
+                    <div className="text-[10px] text-gray-500">Consistency needs {leagueRank.minGames} games</div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Head-to-Head */}
         <div className="bg-white rounded-lg shadow p-3 mb-3">
           <h2 className="text-sm font-bold text-gray-900 mb-2">Head-to-Head Records</h2>
@@ -535,6 +611,46 @@ export default function PlayerStatsPage() {
                     Opp: {game.opponentScore.toFixed(1)}
                     <span className={`ml-1 ${RESULT_TEXT[game.result]}`}>({game.result.toUpperCase()})</span>
                   </div>
+                  <div className="text-[10px] text-gray-400">Wk {game.week}, {game.year}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Toughest Losses */}
+          <div className="bg-white rounded-lg shadow p-3">
+            <h3 className="text-sm font-bold text-gray-900 mb-2 flex items-center gap-1">
+              <HeartCrack className="text-rose-500" size={16} /> Toughest Losses
+            </h3>
+            {notableGames.toughestLosses.length === 0 && <p className="text-xs text-gray-500">No losses.</p>}
+            <div className="space-y-1.5">
+              {notableGames.toughestLosses.map((game, idx) => (
+                <div key={idx} className="p-2 bg-rose-50 rounded text-xs">
+                  <div className="flex justify-between">
+                    <span className="font-medium">vs {game.opponent}</span>
+                    <span className="text-xl font-bold text-rose-600">{game.playerScore.toFixed(1)}</span>
+                  </div>
+                  <div className="text-gray-600">Lost to {game.opponentScore.toFixed(1)}</div>
+                  <div className="text-[10px] text-gray-400">Wk {game.week}, {game.year}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Luckiest Wins */}
+          <div className="bg-white rounded-lg shadow p-3">
+            <h3 className="text-sm font-bold text-gray-900 mb-2 flex items-center gap-1">
+              <Clover className="text-emerald-500" size={16} /> Luckiest Wins
+            </h3>
+            {notableGames.luckiestWins.length === 0 && <p className="text-xs text-gray-500">No wins.</p>}
+            <div className="space-y-1.5">
+              {notableGames.luckiestWins.map((game, idx) => (
+                <div key={idx} className="p-2 bg-emerald-50 rounded text-xs">
+                  <div className="flex justify-between">
+                    <span className="font-medium">vs {game.opponent}</span>
+                    <span className="text-xl font-bold text-emerald-600">{game.playerScore.toFixed(1)}</span>
+                  </div>
+                  <div className="text-gray-600">Beat {game.opponentScore.toFixed(1)}</div>
                   <div className="text-[10px] text-gray-400">Wk {game.week}, {game.year}</div>
                 </div>
               ))}
