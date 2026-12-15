@@ -7,8 +7,9 @@
  * set of seasons. The season view passes one season, the all-time view passes
  * every season left on, and the same functions answer both.
  *
- * Every game counts, playoffs and toilet bowl included, except BYEs and games
- * without two scores above zero (the unplayed rule db/standings.mjs uses).
+ * Regular season, playoff and toilet bowl games count. Out games never do:
+ * they decide nothing. Nor do BYEs, or games without two scores above zero
+ * (the unplayed rule db/standings.mjs uses).
  *
  * Pure: plain data in, plain data out.
  */
@@ -69,11 +70,14 @@ export function leagueGames(seasons) {
           };
         };
 
+        // The same buckets career.js and the bracket use.
+        const gameType = week < playoffStart ? 'regular' : status ?? 'out';
+        if (gameType === 'out') continue;
+
         games.push({
           year: Number(year),
           week,
-          // The same buckets career.js and the bracket use.
-          gameType: week < playoffStart ? 'regular' : status ?? 'out',
+          gameType,
           sides: [side(team1_id, score1), side(team2_id, score2)],
         });
       }

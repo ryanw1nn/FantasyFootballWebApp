@@ -6,13 +6,11 @@ import { leagueRecords } from '../stats/records';
 const GAME_TYPE_LABEL = {
   playoff: 'Playoffs',
   toilet: 'Toilet Bowl',
-  out: 'Consolation',
 };
 
 const GAME_TYPE_STYLE = {
   playoff: 'bg-amber-50 text-amber-700 border-amber-200',
   toilet: 'bg-stone-100 text-stone-600 border-stone-300',
-  out: 'bg-slate-100 text-slate-600 border-slate-200',
 };
 
 const pts = (value) => value.toFixed(2);
@@ -211,7 +209,7 @@ export default function RecordsPanel({ seasons, allTime }) {
           </h2>
           <p className="text-slate-500 text-sm mt-0.5">
             {records
-              ? `From ${records.gameCount} games · playoffs and toilet bowl included`
+              ? `From ${records.gameCount} games · playoffs and toilet bowl included, out games excluded`
               : 'No game results are recorded for this season yet.'}
           </p>
         </div>
