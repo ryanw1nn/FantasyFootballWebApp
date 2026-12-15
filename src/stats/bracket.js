@@ -133,7 +133,7 @@ export function getWinner(matchup) {
 }
 
 /**
- * Each season's toilet bowl champion: the winner of the toilet game in the
+ * Each season's toilet bowl champion: the LOSER of the toilet game in the
  * last week that has one. That week's game is the toilet bowl final, so a
  * season whose final is still unplayed has no champion yet.
  *
@@ -159,7 +159,9 @@ export function toiletBowlChampions(seasons) {
     const winner = getWinner(finals[0]);
     if (!winner) continue;
 
-    const team = teamsById(seasonData).get(finals[0][`${winner}_id`]);
+    // The toilet bowl "trophy" goes to whoever loses the final.
+    const loser = winner === 'team1' ? 'team2' : 'team1';
+    const team = teamsById(seasonData).get(finals[0][`${loser}_id`]);
     if (isPlayerTeam(team)) championsByYear[year] = managersOf(team);
   }
 
