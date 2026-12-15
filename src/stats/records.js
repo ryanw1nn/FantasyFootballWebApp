@@ -8,8 +8,10 @@
  * every season left on, and the same functions answer both.
  *
  * Regular season, playoff and toilet bowl games count. Out games never do:
- * they decide nothing. Nor do BYEs, or games without two scores above zero
- * (the unplayed rule db/standings.mjs uses).
+ * they decide nothing. Nor do games against a botted slot: nobody managed it,
+ * so its scores and the margins against it are no one's record. Nor do BYEs,
+ * or games without two scores above zero (the unplayed rule db/standings.mjs
+ * uses).
  *
  * Pure: plain data in, plain data out.
  */
@@ -58,6 +60,9 @@ export function leagueGames(seasons) {
         const score1 = Number(matchup.team1_score);
         const score2 = Number(matchup.team2_score);
         if (!(score1 > 0 && score2 > 0)) continue;
+
+        const isBotted = (id) => teams.get(id)?.status === 'botted';
+        if (isBotted(team1_id) || isBotted(team2_id)) continue;
 
         const side = (id, score) => {
           const team = teams.get(id);

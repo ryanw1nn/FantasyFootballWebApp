@@ -209,7 +209,7 @@ export default function RecordsPanel({ seasons, allTime }) {
           </h2>
           <p className="text-slate-500 text-sm mt-0.5">
             {records
-              ? `From ${records.gameCount} games · playoffs and toilet bowl included, out games excluded`
+              ? `From ${records.gameCount} games · playoffs and toilet bowl included, out games and botted teams excluded`
               : 'No game results are recorded for this season yet.'}
           </p>
         </div>
