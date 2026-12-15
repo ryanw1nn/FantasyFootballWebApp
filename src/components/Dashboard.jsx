@@ -5,6 +5,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import StatsCard from './StatsCard';
 import AllTimeTable from './AllTimeTable';
 import SeasonTable from './SeasonTable';
+import RecordsPanel from './RecordsPanel';
 import ColumnMenu from './ui/ColumnMenu';
 import useColumnVisibility from '../hooks/useColumnVisibility';
 import { SEASON_COLUMNS, ALLTIME_COLUMNS } from './tableColumns';
@@ -95,6 +96,14 @@ export default function Dashboard({ view }) {
   const finishedYears = useMemo(
     () => new Set(Object.keys(shownSeasons).filter((year) => regularSeasonIsOver(shownSeasons[year]))),
     [shownSeasons]
+  );
+
+  // The records card reads the season on screen, or every season left on.
+  const recordSeasons = useMemo(
+    () => (isSeason
+      ? (selectedYear != null && data[selectedYear] ? { [selectedYear]: data[selectedYear] } : {})
+      : shownSeasons),
+    [isSeason, selectedYear, data, shownSeasons]
   );
 
   const toiletChampionsByYear = useMemo(
@@ -236,6 +245,8 @@ export default function Dashboard({ view }) {
           )}
         </div>
       </div>
+
+      <RecordsPanel seasons={recordSeasons} allTime={!isSeason} />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
