@@ -15,6 +15,7 @@ import { getSeasonArray, seasonStatsCards } from '../stats/season';
 import { lastGameRankChange } from '../stats/allTime';
 import { regularSeasonIsOver } from '../stats/league';
 import { toiletBowlChampions, toiletBowlRounds } from '../stats/bracket';
+import { latestRecordWeek } from '../stats/records';
 
 /**
  * The season table and the all-time table. Two routes, one component: they
@@ -105,6 +106,9 @@ export default function Dashboard({ view }) {
       : shownSeasons),
     [isSeason, selectedYear, data, shownSeasons]
   );
+
+  // Records the league's latest week added are flagged, in either view.
+  const latestWeek = useMemo(() => latestRecordWeek(data), [data]);
 
   const toiletChampionsByYear = useMemo(
     () => toiletBowlChampions(shownSeasons),
@@ -246,7 +250,7 @@ export default function Dashboard({ view }) {
         </div>
       </div>
 
-      <RecordsPanel seasons={recordSeasons} allTime={!isSeason} />
+      <RecordsPanel seasons={recordSeasons} allTime={!isSeason} latest={latestWeek} />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">

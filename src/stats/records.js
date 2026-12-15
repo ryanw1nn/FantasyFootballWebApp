@@ -130,6 +130,7 @@ function asResult(game) {
   const [one, two] = game.sides;
   const [winner, loser] = one.score >= two.score ? [one, two] : [two, one];
   return {
+    id: `${game.year}-${game.week}-${one.teamId}-${two.teamId}`,
     year: game.year,
     week: game.week,
     gameType: game.gameType,
@@ -148,6 +149,7 @@ function teamScores(games) {
       const opponent = game.sides[1 - i];
       const diff = cents(side.score) - cents(opponent.score);
       return {
+        id: `${game.year}-${game.week}-${side.teamId}`,
         year: game.year,
         week: game.week,
         gameType: game.gameType,
@@ -176,6 +178,7 @@ function leagueWeeks(scores) {
     const sorted = [...week.scores].sort((a, b) => b.team.score - a.team.score);
     const sum = sorted.reduce((total, s) => total + s.team.score, 0);
     return {
+      id: `${week.year}-${week.week}`,
       year: week.year,
       week: week.week,
       teams: sorted.length,
@@ -255,6 +258,7 @@ function luckTable(scores, byPlayer) {
     const apGames = apWins + apLosses + apTies;
     const last = group.scores[group.scores.length - 1];
     return {
+      id: group.key,
       key: group.key,
       label: group.label,
       teamName: group.teamName,
@@ -278,6 +282,7 @@ function consistencyTable(scores, byPlayer, minGames) {
       const variance = values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length;
       const last = group.scores[group.scores.length - 1];
       return {
+        id: group.key,
         key: group.key,
         label: group.label,
         teamName: group.teamName,
@@ -320,25 +325,22 @@ function streakTable(scores, byPlayer) {
 
   return streaks
     .filter((streak) => streak.result !== 'tie' && streak.length > 1)
-    // rankTop breaks ties on year and week: the run's end.
-    .map((streak) => ({ ...streak, year: streak.end.year, week: streak.end.week }));
+    // rankTop breaks ties on year and week: the run's end. A run is the same
+    // run however long it grows, so its id is where it started.
+    .map((streak) => ({
+      ...streak,
+      id: `${streak.key}-${streak.start.year}-${streak.start.week}`,
+      year: streak.end.year,
+      week: streak.end.week,
+    }));
 }
 
 // ------------------------------------------------------------------
 // The lot
 // ------------------------------------------------------------------
 
-/**
- * Every records list for a set of seasons.
- *
- * @param {Object} seasons - one league's seasons, keyed by year
- * @param {{byPlayer?: boolean}} [options] - rank people across seasons rather than teams
- * @returns {Object|null} the lists, or null when no game has been played
- */
-export function leagueRecords(seasons, { byPlayer = false } = {}) {
-  const games = leagueGames(seasons);
-  if (games.length === 0) return null;
-
+/** The lists for a set of games: what leagueRecords returns, less the extras. */
+function recordsFromGames(games, byPlayer) {
   const results = games.map(asResult);
   const scores = teamScores(games); // oldest first, which streaks rely on
   const weeks = leagueWeeks(scores);
@@ -348,7 +350,6 @@ export function leagueRecords(seasons, { byPlayer = false } = {}) {
   const decided = results.filter((r) => !r.tie);
 
   return {
-    gameCount: games.length,
     blowouts: rankTop(results, (r) => r.margin, 'desc'),
     closest: rankTop(results, (r) => r.margin, 'asc'),
     highScores: rankTop(scores, (s) => s.team.score, 'desc'),
@@ -365,5 +366,66 @@ export function leagueRecords(seasons, { byPlayer = false } = {}) {
     wildest: rankTop(consistency, (t) => t.stdDev, 'desc'),
     winStreaks: rankTop(streaks.filter((s) => s.result === 'win'), (s) => s.length, 'desc'),
     lossStreaks: rankTop(streaks.filter((s) => s.result === 'loss'), (s) => s.length, 'desc'),
+  };
+}
+
+/**
+ * The league's most recent week with a counted game, across every season.
+ *
+ * @param {Object} seasons - one league's seasons, keyed by year
+ * @returns {{year: number, week: number}|null}
+ */
+export function latestRecordWeek(seasons) {
+  const games = leagueGames(seasons);
+  const last = games[games.length - 1];
+  return last ? { year: last.year, week: last.week } : null;
+}
+
+/**
+ * Which entries the latest week put on each list: the ids on a list now that
+ * were not on it before that week was played. An entry that only moved up is
+ * not new; a team that climbed onto the luck table, or a run that grew long
+ * enough to make the streaks, is.
+ *
+ * Nothing is new when the latest week is not in these games (an older season,
+ * or the newest one hidden), or when it is the only week (everything would be).
+ */
+function newEntriesIn(games, records, byPlayer, latest) {
+  const isLatest = (g) => g.year === latest?.year && g.week === latest?.week;
+  if (!games.some(isLatest)) return {};
+
+  const before = games.filter((g) => !isLatest(g));
+  if (before.length === 0) return {};
+
+  const prior = recordsFromGames(before, byPlayer);
+  const entries = {};
+  for (const [key, ranked] of Object.entries(records)) {
+    const had = new Set(prior[key].rows.map(({ item }) => item.id));
+    const added = ranked.rows.map(({ item }) => item.id).filter((id) => !had.has(id));
+    if (added.length > 0) entries[key] = new Set(added);
+  }
+  return entries;
+}
+
+/**
+ * Every records list for a set of seasons.
+ *
+ * @param {Object} seasons - one league's seasons, keyed by year
+ * @param {{byPlayer?: boolean, latest?: {year, week}|null}} [options] - rank
+ *   people across seasons rather than teams; the league's latest week, whose
+ *   additions are reported in `newEntries`
+ * @returns {Object|null} the lists, `gameCount`, and `newEntries` (list key →
+ *   Set of entry ids), or null when no game has been played
+ */
+export function leagueRecords(seasons, { byPlayer = false, latest = null } = {}) {
+  const games = leagueGames(seasons);
+  if (games.length === 0) return null;
+
+  const records = recordsFromGames(games, byPlayer);
+  return {
+    ...records,
+    gameCount: games.length,
+    latest,
+    newEntries: newEntriesIn(games, records, byPlayer, latest),
   };
 }

@@ -147,7 +147,7 @@ const TABS = [
   },
 ];
 
-function RecordList({ title, note, ranked, row, when }) {
+function RecordList({ title, note, ranked, row, when, fresh }) {
   return (
     <div>
       <div className="flex items-baseline justify-between mb-2">
@@ -162,13 +162,20 @@ function RecordList({ title, note, ranked, row, when }) {
           {ranked.rows.map(({ rank, item }, i) => {
             const { title: line, meta, value } = row(item, when);
             const tied = ranked.rows[i - 1]?.rank === rank || ranked.rows[i + 1]?.rank === rank;
+            const isNew = fresh?.has(item.id);
             return (
-              <li key={i} className="flex items-center gap-3 py-2">
+              <li
+                key={item.id ?? i}
+                className={`flex items-center gap-3 py-2 ${isNew ? 'bg-accent-50 -mx-2 px-2 rounded' : ''}`}
+              >
                 <span className="w-7 shrink-0 text-xs font-semibold text-slate-400 tabular-nums">
                   {tied ? `T${rank}` : rank}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm text-slate-900 truncate">{line}</div>
+                  <div className="text-sm text-slate-900 truncate">
+                    {isNew && <NewPill />}
+                    {line}
+                  </div>
                   <div className="text-xs text-slate-500 truncate">{meta}</div>
                 </div>
                 <span className="shrink-0 text-sm font-bold text-accent-700 tabular-nums">{value}</span>
@@ -184,15 +191,33 @@ function RecordList({ title, note, ranked, row, when }) {
   );
 }
 
+function NewPill() {
+  return (
+    <span className="mr-1.5 inline-block px-1.5 py-px rounded text-[10px] font-semibold uppercase tracking-wide bg-accent-600 text-white align-[1px]">
+      New
+    </span>
+  );
+}
+
+/** How many entries the latest week added to a tab's lists. */
+const newCount = (records, tab) =>
+  tab.lists.reduce((sum, list) => sum + (records.newEntries[list.key]?.size ?? 0), 0);
+
 /**
  * The records card under the dashboard's table.
  *
  * @param {Object} seasons - the seasons to draw records from, keyed by year
  * @param {boolean} allTime - rank people across seasons, and say which year
+ * @param {{year, week}|null} latest - the league's latest week; what it added
+ *   to a list is highlighted, and its tab badged
  */
-export default function RecordsPanel({ seasons, allTime }) {
+export default function RecordsPanel({ seasons, allTime, latest }) {
   const [tabId, setTabId] = useState(TABS[0].id);
-  const records = useMemo(() => leagueRecords(seasons, { byPlayer: allTime }), [seasons, allTime]);
+  const records = useMemo(
+    () => leagueRecords(seasons, { byPlayer: allTime, latest }),
+    [seasons, allTime, latest]
+  );
+  const totalNew = records ? TABS.reduce((sum, t) => sum + newCount(records, t), 0) : 0;
   const tab = TABS.find((t) => t.id === tabId);
 
   const when = allTime
@@ -212,25 +237,41 @@ export default function RecordsPanel({ seasons, allTime }) {
               ? `From ${records.gameCount} games · playoffs and toilet bowl included, out games and botted teams excluded`
               : 'No game results are recorded for this season yet.'}
           </p>
+          {totalNew > 0 && (
+            <p className="text-accent-700 text-xs font-medium mt-1">
+              {totalNew} new {totalNew === 1 ? 'entry' : 'entries'} from {allTime ? `${latest.year} · ` : ''}Wk {latest.week}
+            </p>
+          )}
         </div>
       </div>
 
       {records && (
         <>
           <div className="flex flex-wrap gap-1.5 mb-5">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTabId(t.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  t.id === tabId
-                    ? 'bg-accent-600 text-white border-accent-600'
-                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+            {TABS.map((t) => {
+              const fresh = newCount(records, t);
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setTabId(t.id)}
+                  className={`relative px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    t.id === tabId
+                      ? 'bg-accent-600 text-white border-accent-600'
+                      : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {t.label}
+                  {fresh > 0 && (
+                    <span
+                      title={`${fresh} new this week`}
+                      className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4 text-center ring-2 ring-white"
+                    >
+                      {fresh}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -242,6 +283,7 @@ export default function RecordsPanel({ seasons, allTime }) {
                 ranked={records[list.key]}
                 row={list.row}
                 when={when}
+                fresh={records.newEntries[list.key]}
               />
             ))}
           </div>
