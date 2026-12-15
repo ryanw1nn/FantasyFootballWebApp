@@ -60,7 +60,7 @@ function apiTeam(team) {
   };
 }
 
-/** playoff_stats is null for 2020, where it was never recorded. */
+/** playoff_stats is null where it was never recorded. */
 function apiStandingsRow(row) {
   return {
     team_id: row.team_id,

@@ -99,10 +99,7 @@ export default function PlayoffBracket({ year, seasonData }) {
     }
 
     // A season with no playoff weeks, and a season whose playoff weeks are empty
-    // placeholders, are the same page: there is no bracket to draw. This used to
-    // read `year === 2020`, which is one league's own year in a component that
-    // knows nothing else about that league — a second league running a 2020
-    // season would have been told its bracket was unavailable.
+    // placeholders, are the same page: there is no bracket to draw.
     if (columns.length === 0 || !hasBracketGames(seasonData, weeks)) {
         return (
             <div className="bg-gray-50 border-2 border-gray-200 rounded-lg p-8 text-center text-gray-500">
