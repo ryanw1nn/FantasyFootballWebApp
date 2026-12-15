@@ -133,9 +133,39 @@ export function getWinner(matchup) {
 }
 
 /**
- * Each season's toilet bowl champion: the LOSER of the toilet game in the
- * last week that has one. That week's game is the toilet bowl final, so a
- * season whose final is still unplayed has no champion yet.
+ * A season's toilet bowl final: the one toilet game in the last week that has
+ * any. More than one toilet game in that week means there is no single final.
+ *
+ * @param {Object} seasonData - one season of the league payload
+ * @returns {Object|null} the final's matchup
+ */
+function toiletBowlFinal(seasonData) {
+  const finalWeek = playoffWeeks(seasonData)
+    .filter((week) => categorizeMatchups(seasonData.weeks?.[week]).toiletBowl.length > 0)
+    .pop();
+  if (finalWeek == null) return null;
+
+  const finals = categorizeMatchups(seasonData.weeks[finalWeek]).toiletBowl;
+  return finals.length === 1 ? finals[0] : null;
+}
+
+/**
+ * The side that lost a matchup, or null while it is undecided or a BYE.
+ *
+ * @param {Object} matchup
+ * @returns {'team1'|'team2'|null}
+ */
+function getLoser(matchup) {
+  const winner = getWinner(matchup);
+  if (!winner) return null;
+
+  const loser = winner === 'team1' ? 'team2' : 'team1';
+  return matchup[`${loser}_id`] == null ? null : loser;
+}
+
+/**
+ * Each season's toilet bowl champion: the LOSER of the toilet bowl final, so
+ * a season whose final is still unplayed has no champion yet.
  *
  * @param {Object} seasons - one league's payload, keyed by year
  * @returns {Object} year -> the champion's managers
@@ -146,24 +176,66 @@ export function toiletBowlChampions(seasons) {
   for (const [year, seasonData] of Object.entries(seasons ?? {})) {
     if (isNaN(Number(year))) continue;
 
-    const finalWeek = playoffWeeks(seasonData)
-      .filter((week) => categorizeMatchups(seasonData.weeks?.[week]).toiletBowl.length > 0)
-      .pop();
-    if (finalWeek == null) continue;
+    const final = toiletBowlFinal(seasonData);
+    const loser = final && getLoser(final);
+    if (!loser) continue;
 
-    const finals = categorizeMatchups(seasonData.weeks[finalWeek]).toiletBowl;
-    // More than one toilet game in the last week means there is no single
-    // final to read a champion from.
-    if (finals.length !== 1) continue;
-
-    const winner = getWinner(finals[0]);
-    if (!winner) continue;
-
-    // The toilet bowl "trophy" goes to whoever loses the final.
-    const loser = winner === 'team1' ? 'team2' : 'team1';
-    const team = teamsById(seasonData).get(finals[0][`${loser}_id`]);
+    const team = teamsById(seasonData).get(final[`${loser}_id`]);
     if (isPlayerTeam(team)) championsByYear[year] = managersOf(team);
   }
 
   return championsByYear;
+}
+
+/**
+ * Each season's toilet bowl rounds per player:
+ *   +1 for playing in the toilet bowl at all
+ *   +1 for playing in the toilet bowl final
+ *   +1 for losing that final (winning the toilet bowl)
+ *
+ * @param {Object} seasons - one league's payload, keyed by year
+ * @returns {Object} year -> { manager name -> rounds }
+ */
+export function toiletBowlRounds(seasons) {
+  const roundsByYear = {};
+
+  for (const [year, seasonData] of Object.entries(seasons ?? {})) {
+    if (isNaN(Number(year))) continue;
+
+    const roundsByTeam = new Map();
+    const addRound = (teamId) => {
+      if (teamId == null) return;
+      roundsByTeam.set(teamId, (roundsByTeam.get(teamId) ?? 0) + 1);
+    };
+
+    const toiletTeams = new Set();
+    for (const week of playoffWeeks(seasonData)) {
+      for (const matchup of categorizeMatchups(seasonData.weeks?.[week]).toiletBowl) {
+        if (matchup.team1_id != null) toiletTeams.add(matchup.team1_id);
+        if (matchup.team2_id != null) toiletTeams.add(matchup.team2_id);
+      }
+    }
+    toiletTeams.forEach(addRound);
+
+    const final = toiletBowlFinal(seasonData);
+    if (final) {
+      addRound(final.team1_id);
+      addRound(final.team2_id);
+
+      const loser = getLoser(final);
+      if (loser) addRound(final[`${loser}_id`]);
+    }
+
+    const teams = teamsById(seasonData);
+    const roundsByManager = {};
+    for (const [teamId, rounds] of roundsByTeam) {
+      const team = teams.get(teamId);
+      if (!isPlayerTeam(team)) continue;
+      for (const name of managersOf(team)) roundsByManager[name] = rounds;
+    }
+
+    if (Object.keys(roundsByManager).length > 0) roundsByYear[year] = roundsByManager;
+  }
+
+  return roundsByYear;
 }

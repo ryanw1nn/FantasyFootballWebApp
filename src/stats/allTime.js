@@ -165,9 +165,10 @@ function careerLabel(groups, name) {
  * @param {Object} [statusFilter] - status -> shown, deciding who is listed
  * @param {Set<string>} [finishedYears] - years whose regular season is over, passed to seasonLeaders
  * @param {Object} [toiletChampionsByYear] - year -> toilet bowl champion's managers, from toiletBowlChampions
+ * @param {Object} [toiletRoundsByYear] - year -> { manager -> toilet bowl rounds }, from toiletBowlRounds
  * @returns {Array} a row per listed player, unsorted
  */
-export function allTimePlayers(allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear = {}) {
+export function allTimePlayers(allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear = {}, toiletRoundsByYear = {}) {
   const stats = {};
 
   const listed = playersIn(onlyShown(allData, statusFilter));
@@ -194,6 +195,7 @@ export function allTimePlayers(allData, searchQuery, statusFilter, finishedYears
             playoffRounds: 0,
             pChampionYears: [],
             toiletChampionYears: [],
+            toiletRounds: 0,
             pfLeaderYears: [],
             paLeaderYears: [],
             regLoserYears: []
@@ -242,6 +244,8 @@ export function allTimePlayers(allData, searchQuery, statusFilter, finishedYears
           const shortYear = "'" + seasonYear.toString().slice(-2);
           stats[name].toiletChampionYears.push(shortYear);
         }
+
+        stats[name].toiletRounds += toiletRoundsByYear[seasonYear]?.[name] ?? 0;
       }
     });
   });

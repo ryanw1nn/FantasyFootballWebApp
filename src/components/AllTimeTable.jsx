@@ -30,10 +30,11 @@ import { allTimePlayers } from '../stats/allTime';
  *  @param {Function} props.onPlayerClick - Callback function when player name is clicked
  *  @param {Set<string>} props.finishedYears - Years whose regular season is over
  *  @param {Object} props.toiletChampionsByYear - Year -> toilet bowl champion
+ *  @param {Object} props.toiletRoundsByYear - Year -> { manager -> toilet bowl rounds }
  *  @param {Object} props.visibleColumns - Map of optional column key -> shown/hidden
  */
 
-export default function AllTimeTable({ allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear, rankChange, onPlayerClick, visibleColumns = {} }) {
+export default function AllTimeTable({ allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear, toiletRoundsByYear, rankChange, onPlayerClick, visibleColumns = {} }) {
 
     // ==================================
     // STATE MANAGEMENT
@@ -51,11 +52,11 @@ export default function AllTimeTable({ allData, searchQuery, statusFilter, finis
     // ==================================
 
     const allTimeStats = useMemo(
-        () => allTimePlayers(allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear).map((player) => ({
+        () => allTimePlayers(allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear, toiletRoundsByYear).map((player) => ({
             ...player,
             change: rankChange?.changes.get(player.name) ?? 0,
         })),
-        [allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear, rankChange]
+        [allData, searchQuery, statusFilter, finishedYears, toiletChampionsByYear, toiletRoundsByYear, rankChange]
     );
 
     // ==================================
@@ -115,15 +116,16 @@ export default function AllTimeTable({ allData, searchQuery, statusFilter, finis
     const showRegLoser = cols.regLoser !== false;
     const showRounds = cols.rounds !== false;
     const showPO = cols.po !== false;
+    const showToiletRounds = cols.toiletRounds !== false;
     const showToilet = cols.toilet !== false;
 
     const statsSpan = 2 + [showL, showT, showGP, showPFPG, showPAPG, showPFTotal, showPATotal].filter(Boolean).length; // +2 for always-on WIN% and W
     const regAwardsSpan = [showMPF, showPALdr, showRegLoser, showRS].filter(Boolean).length;
-    const postAwardsSpan = [showRounds, showPO, showToilet].filter(Boolean).length;
+    const postAwardsSpan = [showRounds, showPO, showToiletRounds, showToilet].filter(Boolean).length;
 
     // First visible column in each toggleable group gets the divider so the border survives column toggling.
     const regAwardsFirst = showMPF ? 'mpf' : showPALdr ? 'paLdr' : showRegLoser ? 'regLoser' : showRS ? 'rs' : null;
-    const postAwardsFirst = showRounds ? 'rounds' : showPO ? 'po' : showToilet ? 'toilet' : null;
+    const postAwardsFirst = showRounds ? 'rounds' : showPO ? 'po' : showToiletRounds ? 'toiletRounds' : showToilet ? 'toilet' : null;
 
     return (
         <div>
@@ -253,6 +255,15 @@ export default function AllTimeTable({ allData, searchQuery, statusFilter, finis
                                 title="Playoff Champion"
                             >
                                 Champ {getSortIcon("pChampionCount")}
+                            </th>
+                        )}
+                        {showToiletRounds && (
+                            <th
+                                className={`${th} ${postAwardsFirst === 'toiletRounds' ? divider : ''}`}
+                                onClick={() => requestSort("toiletRounds")}
+                                title="Toilet Bowl Rounds"
+                            >
+                                TB Rounds {getSortIcon("toiletRounds")}
                             </th>
                         )}
                         {showToilet && (
@@ -405,6 +416,14 @@ export default function AllTimeTable({ allData, searchQuery, statusFilter, finis
                             <td className={`px-4 py-3 text-center ${postAwardsFirst === 'po' ? dividerCell : ''}`}>
                                 {player.pChampionYears.length > 0 && (
                                     <Badge variant="gold" icon={Trophy}>{player.pChampionYears.join(', ')}</Badge>
+                                )}
+                            </td>
+                        )}
+
+                        {showToiletRounds && (
+                            <td className={`px-4 py-3 text-center ${postAwardsFirst === 'toiletRounds' ? dividerCell : ''}`}>
+                                {player.toiletRounds > 0 && (
+                                    <Badge>{player.toiletRounds}</Badge>
                                 )}
                             </td>
                         )}

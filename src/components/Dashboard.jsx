@@ -13,7 +13,7 @@ import { playerPath } from '../routes';
 import { getSeasonArray, seasonStatsCards } from '../stats/season';
 import { lastGameRankChange } from '../stats/allTime';
 import { regularSeasonIsOver } from '../stats/league';
-import { toiletBowlChampions } from '../stats/bracket';
+import { toiletBowlChampions, toiletBowlRounds } from '../stats/bracket';
 
 /**
  * The season table and the all-time table. Two routes, one component: they
@@ -99,6 +99,11 @@ export default function Dashboard({ view }) {
 
   const toiletChampionsByYear = useMemo(
     () => toiletBowlChampions(shownSeasons),
+    [shownSeasons]
+  );
+
+  const toiletRoundsByYear = useMemo(
+    () => toiletBowlRounds(shownSeasons),
     [shownSeasons]
   );
 
@@ -223,6 +228,7 @@ export default function Dashboard({ view }) {
               statusFilter={filters}
               finishedYears={finishedYears}
               toiletChampionsByYear={toiletChampionsByYear}
+              toiletRoundsByYear={toiletRoundsByYear}
               rankChange={rankChange}
               onPlayerClick={handlePlayerClick}
               visibleColumns={alltimeCols}

@@ -28,6 +28,7 @@ export const ALLTIME_COLUMNS = [
   { key: 'rs', label: 'Regular Season Titles', group: 'regAwards' },
   { key: 'rounds', label: 'Playoff Rounds Won', group: 'postAwards' },
   { key: 'po', label: 'Playoff Titles', group: 'postAwards' },
+  { key: 'toiletRounds', label: 'Toilet Bowl Rounds', group: 'postAwards' },
   { key: 'toilet', label: 'Toilet Bowl Titles', group: 'postAwards' },
 ];
 
