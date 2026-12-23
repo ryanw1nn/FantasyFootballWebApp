@@ -928,6 +928,7 @@ export async function setPlayoffs(slug, year, body) {
 function skippedBecause(week) {
   if (!week.determined) return "matchups to be determined";
   if (week.games.length === 0) return "no games";
+  if (isUpcoming(week)) return null;
   const scores = [
     ...week.games.flatMap((game) => [game.away.score, game.home.score]),
     ...week.byes.map((bye) => bye.score).filter((score) => !week.playoff || score !== null),
@@ -935,6 +936,19 @@ function skippedBecause(week) {
   if (scores.some((score) => score === null)) return "not played yet";
   if (scores.some((score) => score === 0)) return "has a score of 0";
   return null;
+}
+
+/**
+ * A playoff week ESPN has seeded but nobody has played: no game has a score.
+ * Its pairings are imported without scores, so the coming week shows who plays
+ * whom; a later import, once it is played, enters the scores into those rows.
+ */
+function isUpcoming(week) {
+  return (
+    week.playoff &&
+    week.games.every((game) => game.away.score === null && game.home.score === null) &&
+    week.byes.every((bye) => bye.score === null)
+  );
 }
 
 /** Edit distance, for "did you mean". Names are short, so the plain table is fine. */
@@ -1209,7 +1223,20 @@ function matchWeek(week, rows, teams, resolve, resolveBye, year, problems) {
       const [score1, score2] =
         row.team1_id === away.id ? [game.away.score, game.home.score] : [game.home.score, game.away.score];
 
-      if (row.team1_score === null && row.team2_score === null) {
+      if (score1 === null && score2 === null) {
+        // An upcoming week: the pairing is all there is, and the site has it.
+        if (row.team1_score === null && row.team2_score === null) {
+          entry.action = "same";
+        } else {
+          problems.push({
+            line: game.line,
+            message:
+              `Week ${week.week}: ESPN has ${game.away.manager} vs ${game.home.manager} not played yet, ` +
+              `but the site has ${siteSide(teams, row.team1_id, row.team1_score)} – ` +
+              `${siteSide(teams, row.team2_id, row.team2_score)}.`,
+          });
+        }
+      } else if (row.team1_score === null && row.team2_score === null) {
         entry.action = "enter";
         entry.write = { id: row.id, team1_id: row.team1_id, team2_id: row.team2_id, score1, score2 };
       } else if (
@@ -1356,7 +1383,7 @@ export async function importSeason(slug, year, body) {
     for (const week of parsed.weeks) {
       const reason = skippedBecause(week);
       if (reason !== null) {
-        weeks.push({ week: week.week, playoff: week.playoff, action: "skipped", reason, games: [] });
+        weeks.push({ week: week.week, playoff: week.playoff, upcoming: false, action: "skipped", reason, games: [] });
         continue;
       }
 
@@ -1370,6 +1397,7 @@ export async function importSeason(slug, year, body) {
       weeks.push({
         week: week.week,
         playoff: week.playoff,
+        upcoming: isUpcoming(week),
         action: games.some((game) => game.action === null)
           ? "problem"
           : games.some((game) => game.action === "enter")

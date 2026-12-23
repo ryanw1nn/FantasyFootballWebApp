@@ -29,6 +29,17 @@
 //   Bye:                                 on its own line, the rest on the next
 //   She joshin on my jefferson (88.12 Pts)
 //
+// A playoff week can have more than one bye — the top seeds, and a team left
+// over in the consolation games — and ESPN prints "Bye:" once, with each
+// further team on its own line after it:
+//
+//   Bye:
+//   Top Seed
+//   Achane Saw Massacre(91.1 Pts)
+//
+// A line ending in "(… Pts)" is never part of a game, so it is read as a bye
+// wherever it falls.
+//
 // Blank lines fall wherever the page's layout put them, so they are dropped and
 // carry no meaning. A week not yet seeded reads "Matchups to be determined" and
 // nothing else.
@@ -50,6 +61,8 @@ const RECORD = /^\(\d+-\d+-\d+\)$/;
 const SCORE = /^\d{1,3}(?:\.\d{1,2})?$/;
 const BYE_LABEL = "Bye:";
 const BYE = /^Bye:\s*(.+?)\s*(?:\((\d{1,3}(?:\.\d{1,2})?) Pts\))?$/;
+// A further bye under the same "Bye:" label: the team and its points, no label.
+const MORE_BYE = /^(.+?)\s*\((\d{1,3}(?:\.\d{1,2})?) Pts\)$/;
 
 const COLUMN_TITLES = new Set(["AWAY TEAM", "TEAM MANAGER(S)", "Score", "HOME TEAM"]);
 const TO_BE_DETERMINED = "Matchups to be determined";
@@ -177,10 +190,15 @@ function readWeek(section, problems) {
   return week;
 }
 
-/** A bye from position `i`, on one line or split after "Bye:", or null when there is none. */
+/** A bye from position `i` — on one line, split after "Bye:", or a further team under it — or null. */
 function readBye(body, i) {
   const first = body[i].value;
-  if (!first.startsWith(BYE_LABEL)) return null;
+
+  if (!first.startsWith(BYE_LABEL)) {
+    const more = first.match(MORE_BYE);
+    if (more === null) return null;
+    return { bye: { line: body[i].line, team: more[1], score: Number(more[2]) }, next: i + 1 };
+  }
 
   const split = first === BYE_LABEL && body[i + 1] !== undefined;
   const match = (split ? `${first}${body[i + 1].value}` : first).match(BYE);

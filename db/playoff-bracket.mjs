@@ -47,7 +47,9 @@ export function playoffBracket({ size, startWeek, teamCount }) {
   return rounds.flatMap((labels, round) => {
     // In round one the seeds with a BYE sit out, so only non-playoff teams are spare.
     const inBracket = round === 0 ? size : labels.length * 2;
-    const spareGames = Math.max(0, Math.floor((teamCount - inBracket) / 2));
+    // Rounded up: an odd number left over gives one of them a bye, which the
+    // ESPN import needs a row for.
+    const spareGames = Math.max(0, Math.ceil((teamCount - inBracket) / 2));
     const isFinal = round === rounds.length - 1;
 
     const games = [

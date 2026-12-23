@@ -17,7 +17,9 @@ import { ApiError, importScores } from '../api/client';
  * when they don't. A bye goes in as the team with no opponent. Weeks not played
  * yet, or with a score of 0, are skipped. Playoff weeks go into the bracket's
  * rows without a status: whether each game is Playoff, Toilet Bowl or Out is
- * set in the editor after the import.
+ * set in the editor after the import. A playoff week ESPN has seeded but not
+ * played yet goes in as matchups only; importing again once it is played
+ * enters the scores.
  *
  * Drawn only when canWrite is true. `onImported()` runs after a write, so the
  * editor can reload the season; `onSessionEnded()` runs on a 401.
@@ -172,6 +174,7 @@ function ImportReport({ report }) {
           <p className="font-semibold text-gray-900 mb-1">
             Week {week.week}
             {week.playoff ? ' (playoffs: set each game\'s type in the editor afterwards)' : ''}
+            {week.upcoming ? ' · not played yet, matchups only' : ''}
             {' · '}
             {week.games.filter((game) => game.action === 'enter').length} to{' '}
             {report.applied ? 'entered' : 'enter'}
@@ -186,7 +189,8 @@ function ImportReport({ report }) {
                   </>
                 ) : (
                   <>
-                    {game.away.player} {game.away.score.toFixed(2)} – {game.home.score.toFixed(2)}{' '}
+                    {game.away.player}{' '}
+                    {game.away.score === null ? 'vs' : `${formatScore(game.away.score)} – ${formatScore(game.home.score)}`}{' '}
                     {game.home.player}
                   </>
                 )}
@@ -212,6 +216,11 @@ function ImportReport({ report }) {
       ))}
     </div>
   );
+}
+
+/** A score as ESPN shows it, or nothing for a game not played yet. */
+function formatScore(score) {
+  return score === null ? '' : score.toFixed(2);
 }
 
 /** Skipped weeks grouped by why, so "not played yet" is one line, not seven. */
