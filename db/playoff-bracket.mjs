@@ -34,8 +34,11 @@ function roundLabels(size) {
 /**
  * Every playoff week's rows: `{ week, position, status, label }`.
  *
- * Each week also gets an Out row per game the remaining teams can play. Which
- * of those are Toilet Bowl games is the league's choice, made in the editor.
+ * Each week also gets a row per game the remaining teams can play. Every row
+ * starts with no status ("----" in the editor): the ESPN import fills the rows
+ * in ESPN's order, which says nothing about which game is Playoff, Toilet Bowl
+ * or Out, so the commissioner sets each one in the editor afterwards. The
+ * labels are a starting point to edit, not a promise about who lands where.
  */
 export function playoffBracket({ size, startWeek, teamCount }) {
   if (!PLAYOFF_SIZES.includes(size)) throw new Error(`no ${size}-team bracket`);
@@ -48,9 +51,9 @@ export function playoffBracket({ size, startWeek, teamCount }) {
     const isFinal = round === rounds.length - 1;
 
     const games = [
-      ...labels.map((label) => ({ status: "playoff", label })),
+      ...labels.map((label) => ({ status: null, label })),
       ...Array.from({ length: spareGames }, (_, index) => ({
-        status: "out",
+        status: null,
         label: isFinal && index === 0 ? THIRD_PLACE_LABEL : null,
       })),
     ];

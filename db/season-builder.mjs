@@ -25,10 +25,12 @@
 // rule lives in isBye (src/stats/league.js): exactly one side null is a BYE, and
 // the editor renders that as uneditable text; both sides null is a dropdown.
 //
-// The playoff weeks are copied, not invented: their statuses and labels are the
-// bracket's wiring (#1 SEED VS BYE, loser #4/#5 vs loser #3/#6) and
-// PlayoffBracket.jsx slices a week by array order, so position has to come
-// across with them. Teams and scores do not — nobody has seeded yet.
+// The playoff weeks are copied, not invented: their labels are the bracket's
+// wiring (#1 SEED VS BYE, loser #4/#5 vs loser #3/#6) and PlayoffBracket.jsx
+// slices a week by array order, so position has to come across with them.
+// Teams, scores and statuses do not — nobody has seeded yet, and the ESPN
+// import fills rows in ESPN's order, so each game's status ("----" until then)
+// is set in the editor once it is known.
 //
 // The roster and the playoff layout are data, not something read here: the
 // caller decides where they come from — usually the nearest season, through
@@ -138,7 +140,7 @@ export async function playoffLayout(client, seasonId, playoffStartWeek, newStart
       ORDER BY week, position`,
     [seasonId, playoffStartWeek]
   );
-  return rows.map((row) => ({ ...row, week: row.week - playoffStartWeek + newStartWeek }));
+  return rows.map((row) => ({ ...row, status: null, week: row.week - playoffStartWeek + newStartWeek }));
 }
 
 // ---------------------------------------------------------------------------

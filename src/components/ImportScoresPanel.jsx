@@ -15,8 +15,9 @@ import { ApiError, importScores } from '../api/client';
  *
  * Scores already on the site are left alone when they agree and are a problem
  * when they don't. A bye goes in as the team with no opponent. Weeks not played
- * yet, or with a score of 0, are skipped, and so are playoff weeks: those are
- * entered in the editor.
+ * yet, or with a score of 0, are skipped. Playoff weeks go into the bracket's
+ * rows without a status: whether each game is Playoff, Toilet Bowl or Out is
+ * set in the editor after the import.
  *
  * Drawn only when canWrite is true. `onImported()` runs after a write, so the
  * editor can reload the season; `onSessionEnded()` runs on a 401.
@@ -170,7 +171,7 @@ function ImportReport({ report }) {
         <div key={week.week} className="p-3 rounded-lg bg-gray-50 border border-gray-200">
           <p className="font-semibold text-gray-900 mb-1">
             Week {week.week}
-            {week.playoff ? ' (playoffs)' : ''}
+            {week.playoff ? ' (playoffs: set each game\'s type in the editor afterwards)' : ''}
             {' · '}
             {week.games.filter((game) => game.action === 'enter').length} to{' '}
             {report.applied ? 'entered' : 'enter'}
@@ -180,7 +181,8 @@ function ImportReport({ report }) {
               <li key={game.line} className={game.action === 'enter' ? '' : 'text-gray-400'}>
                 {game.bye ? (
                   <>
-                    {game.away.player} {game.away.score.toFixed(2)} · BYE
+                    {game.away.player}
+                    {game.away.score === null ? '' : ` ${game.away.score.toFixed(2)}`} · BYE
                   </>
                 ) : (
                   <>

@@ -403,15 +403,15 @@ export default function EditSeasonPage() {
       // key on the way out is indistinguishable from one that is clearing it,
       // and the payload the rest of the state came from spells all six out.
       //
-      // A game added to a playoff week starts in the bracket, which is the
-      // likeliest reason to add one there; its status select changes that.
+      // A game added to a playoff week starts with no status ("----"), like
+      // every new bracket row; its status select sets it.
       const matchups = [...(week.matchups || [])];
       matchups.push({
         team1_id: null,
         team1_score: null,
         team2_id: null,
         team2_score: null,
-        status: isPlayoffWeek(weekNum) ? 'playoff' : null,
+        status: null,
         label: null
       });
 
@@ -513,6 +513,8 @@ export default function EditSeasonPage() {
         return 'bg-amber-100 text-amber-800 border-amber-300';
       case 'out':
         return 'bg-gray-100 text-gray-600 border-gray-300';
+      case '':
+        return 'bg-white text-gray-700 border-gray-300';
       default:
         return 'bg-blue-100 text-blue-800 border-blue-300';
     }
@@ -598,9 +600,9 @@ export default function EditSeasonPage() {
   function renderMatchup(weekNum, matchup, index) {
     const isPlayoff = isPlayoffWeek(weekNum);
 
-    // A playoff game with no status is drawn and scored as Out (bracket.js,
-    // db/standings.mjs), so that is what the select shows for one.
-    const status = matchup.status ?? 'out';
+    // A playoff game with no status shows "----" until one is picked. Until
+    // then it is drawn and scored as Out (bracket.js, db/standings.mjs).
+    const status = matchup.status ?? '';
 
     return (
       <div
@@ -624,6 +626,7 @@ export default function EditSeasonPage() {
               aria-label="Bracket"
               className={`px-3 py-2 rounded border text-sm ${getStatusBadgeClass(status)}`}
             >
+              <option value="">----</option>
               {PLAYOFF_STATUSES.map(option => (
                 <option key={option} value={option}>
                   {getStatusText(option)}

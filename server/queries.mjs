@@ -921,17 +921,16 @@ export async function setPlayoffs(slug, year, body) {
 // written cannot come from two readings of the season.
 
 /**
- * Weeks a paste carries that the importer leaves alone: playoff weeks, which
- * are entered in the editor (see server/espn-schedule.mjs), and weeks that are
- * not results yet.
+ * Weeks a paste carries that the importer leaves alone: weeks that are not
+ * results yet. A playoff week is imported like any other; a seed's playoff bye
+ * may have no points, so it does not make the week look unplayed.
  */
 function skippedBecause(week) {
-  if (week.playoff) return "playoffs, enter these in the editor";
   if (!week.determined) return "matchups to be determined";
   if (week.games.length === 0) return "no games";
   const scores = [
     ...week.games.flatMap((game) => [game.away.score, game.home.score]),
-    ...week.byes.map((bye) => bye.score),
+    ...week.byes.map((bye) => bye.score).filter((score) => !week.playoff || score !== null),
   ];
   if (scores.some((score) => score === null)) return "not played yet";
   if (scores.some((score) => score === 0)) return "has a score of 0";
@@ -1136,7 +1135,10 @@ function matchBye(week, bye, team, rows, claimed, teams, problems) {
   const onTeam1 = row.team1_id === team.id;
   const stored = onTeam1 ? row.team1_score : row.team2_score;
 
-  if (stored === null) {
+  // A playoff bye ESPN gives no points: the site's bye row is all there is to it.
+  if (bye.score === null) {
+    entry.action = "same";
+  } else if (stored === null) {
     entry.action = "enter";
     entry.write = onTeam1
       ? { id: row.id, team1_id: team.id, team2_id: null, score1: bye.score, score2: null }
@@ -1160,8 +1162,12 @@ function matchBye(week, bye, team, rows, claimed, teams, problems) {
  * if they agree, and a problem if they differ. A pairing the site does not have
  * goes into an empty row of the week, unless either team is already paired
  * there with someone else — that is a disagreement, not a gap. A bye is matched
- * the same way, as a row with one side empty (see matchBye). Only regular-
- * season weeks get here; playoff weeks are skipped before matching.
+ * the same way, as a row with one side empty (see matchBye).
+ *
+ * A playoff week is matched the same way, into the bracket's rows in order.
+ * ESPN cannot say which games are Playoff, Toilet Bowl or Out, so a row's
+ * status is never written here: the commissioner sets it in the editor. Nor is
+ * a team missing from a playoff week a problem — eliminated teams may sit out.
  */
 function matchWeek(week, rows, teams, resolve, resolveBye, year, problems) {
   const games = [];
@@ -1272,7 +1278,7 @@ function matchWeek(week, rows, teams, resolve, resolveBye, year, problems) {
     games.push(matchBye(week, bye, team, rows, claimed, teams, problems));
   }
 
-  if (week.complete) {
+  if (week.complete && !week.playoff) {
     for (const team of teams) {
       if (team.status === "botted" || seen.has(team.id)) continue;
       // Only a fully resolved week can say who is missing; otherwise the
